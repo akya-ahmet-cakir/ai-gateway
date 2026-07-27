@@ -1,0 +1,1 @@
+"""Dış sistem adapterları."""
