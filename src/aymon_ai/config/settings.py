@@ -12,10 +12,14 @@ class Settings(BaseSettings):
 
     app_environment: Literal["development", "test", "staging", "production"] = "development"
     log_level: str = "INFO"
+    server_host: str = "0.0.0.0"  # nosec B104
+    server_port: int = Field(default=8000, ge=1, le=65_535)
     llm_mode: Literal["fake", "ollama"] = "fake"
     mcp_mode: Literal["fake", "streamable_http"] = "fake"
     ollama_base_url: str = "http://localhost:11434"
     ollama_model: str = "qwen3:8b"
+    ollama_timeout_seconds: float = Field(default=120, ge=5, le=300)
+    summary_mode: Literal["llm", "deterministic", "none"] = "llm"
     mcp_server_url: str | None = None
     mcp_bearer_token: str | None = Field(default=None, repr=False)
     auth_enabled: bool = False

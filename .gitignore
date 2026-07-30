@@ -39,3 +39,7 @@ Thumbs.db
 
 # Local logs
 *.log
+
+# Benchmark outputs can contain environment-specific measurements.
+reports/
+.test-tmp/

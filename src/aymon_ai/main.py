@@ -20,7 +20,11 @@ def build_run_service(settings: Settings) -> RunService:
     llm: LlmPort = (
         FakeLlm()
         if settings.llm_mode == "fake"
-        else OllamaLlm(base_url=str(settings.ollama_base_url), model=settings.ollama_model)
+        else OllamaLlm(
+            base_url=settings.ollama_base_url,
+            model=settings.ollama_model,
+            timeout_seconds=settings.ollama_timeout_seconds,
+        )
     )
     if settings.mcp_mode == "fake":
         mcp: McpPort = FakeMcpClient()
@@ -30,7 +34,12 @@ def build_run_service(settings: Settings) -> RunService:
         mcp = StreamableHttpMcpClient(
             server_url=str(settings.mcp_server_url), bearer_token=settings.mcp_bearer_token
         )
-    runner = AgentRunner(llm=llm, mcp=mcp, policy=ToolPolicy(settings.max_alarm_limit))
+    runner = AgentRunner(
+        llm=llm,
+        mcp=mcp,
+        policy=ToolPolicy(settings.max_alarm_limit),
+        summary_mode=settings.summary_mode,
+    )
     return RunService(store=InMemoryRunStore(), runner=runner)
 
 
@@ -43,7 +52,10 @@ async def lifespan(app: FastAPI) -> AsyncIterator[None]:
         )
     )
     app.state.run_service = build_run_service(settings)
-    yield
+    try:
+        yield
+    finally:
+        await app.state.run_service.runner.llm.aclose()
 
 
 app = FastAPI(
@@ -56,4 +68,10 @@ app.include_router(router)
 
 
 def run() -> None:
-    uvicorn.run("aymon_ai.main:app", host="0.0.0.0", port=8000, reload=False)
+    settings = get_settings()
+    uvicorn.run(
+        "aymon_ai.main:app",
+        host=settings.server_host,
+        port=settings.server_port,
+        reload=False,
+    )

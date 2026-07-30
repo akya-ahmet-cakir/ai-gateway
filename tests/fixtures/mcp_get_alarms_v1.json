@@ -1,0 +1,18 @@
+{
+  "total": 2,
+  "truncated": true,
+  "alarms": [
+    {
+      "tim": "2026-01-01T00:00:00+03:00",
+      "doc": "CMA/S00",
+      "rid": "redacted-alarm-id",
+      "atr": "",
+      "txt": "Redacted alarm description.",
+      "pri": "3",
+      "stap": "0x0303",
+      "stan": "0x030B",
+      "ack": "",
+      "fnc": ""
+    }
+  ]
+}

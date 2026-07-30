@@ -20,10 +20,17 @@ class AgentResult:
 class AgentRunner:
     """Tek, explicit ve read-only LangGraph akışı."""
 
-    def __init__(self, llm: LlmPort, mcp: McpPort, policy: ToolPolicy) -> None:
+    def __init__(
+        self,
+        llm: LlmPort,
+        mcp: McpPort,
+        policy: ToolPolicy,
+        summary_mode: str = "llm",
+    ) -> None:
         self.llm = llm
         self.mcp = mcp
         self.policy = policy
+        self.summary_mode = summary_mode
         self.graph = self._build_graph()
 
     def _build_graph(self) -> Any:
@@ -67,7 +74,7 @@ class AgentRunner:
         return {}
 
     async def _call_model(self, state: AgentState) -> dict[str, object]:
-        outcome = await self.llm.decide(state["message"])
+        outcome = await self.llm.plan_tool_call(state["message"])
         return {"tool_call": outcome.tool_call, "final_text": outcome.text or ""}
 
     async def _policy_check(self, state: AgentState) -> dict[str, dict[str, int]]:
@@ -79,13 +86,32 @@ class AgentRunner:
 
     async def _execute_tools(self, state: AgentState) -> dict[str, object]:
         args = state["tool_arguments"]
-        alarms = await self.mcp.get_alarms(offset=args["offset"], limit=args["limit"])
-        artifact = AlarmArtifact(rows=alarms)
+        result = await self.mcp.get_alarms(offset=args["offset"], limit=args["limit"])
+        artifact = AlarmArtifact(
+            rows=result.alarms,
+            total=result.total,
+            truncated=result.truncated,
+            offset=args["offset"],
+            limit=args["limit"],
+        )
         return {"artifact": artifact}
 
     async def _assemble_response(self, state: AgentState) -> dict[str, str]:
         artifact = state.get("artifact")
         if artifact is None:
             return {"final_text": state.get("final_text") or "Bu istek için bir araç çağrılmadı."}
-        summary = await self.llm.summarize_alarms(artifact.rows)
-        return {"final_text": summary}
+        if self.summary_mode == "none":
+            return {"final_text": ""}
+        if self.summary_mode == "deterministic":
+            text = f"Toplam {artifact.total} aktif alarm bulundu."
+            if artifact.truncated:
+                text += f" {len(artifact.rows)} kayıt gösteriliyor."
+            return {"final_text": text}
+        summary = await self.llm.generate_alarm_summary(
+            artifact.rows,
+            offset=artifact.offset,
+            limit=artifact.limit,
+            total=artifact.total,
+            truncated=artifact.truncated,
+        )
+        return {"final_text": summary.text or ""}
